@@ -1,4 +1,4 @@
-import { fillImagePlaceholders, looksTruncated, makeExcerpt, sanitizeHtml, withVideoLead } from '@/feeds/sanitize';
+import { fillImagePlaceholders, looksTruncated, makeExcerpt, sanitizeHtml, stripTitlePrefix, withVideoLead } from '@/feeds/sanitize';
 
 const BASE = 'https://blog.example.com/posts/hello';
 
@@ -78,6 +78,19 @@ describe('helpers', () => {
     expect(looksTruncated('x '.repeat(400) + 'Continue reading')).toBe(true);
     expect(looksTruncated('word '.repeat(400) + 'The end.')).toBe(false);
     expect(makeExcerpt('short')).toBe('short');
+  });
+
+  it('strips a leading duplicate title from excerpts without breaking normal text', () => {
+    expect(stripTitlePrefix('The less you say, the less you say wrong.', 'The less you say, the less you say wrong.')).toBe('');
+    expect(
+      stripTitlePrefix(
+        "Lenny's Podcast: Coding is solved—now what do we do? - Simon Willison I made my second appearance",
+        "Lenny's Podcast: Coding is solved—now what do we do? - Simon Willison",
+      ),
+    ).toBe('I made my second appearance');
+    expect(stripTitlePrefix('Hello World: A deeper look', 'Hello World')).toBe('A deeper look');
+    expect(stripTitlePrefix('Going to the store', 'Go')).toBe('Going to the store');
+    expect(stripTitlePrefix('Completely different lead', 'Headline')).toBe('Completely different lead');
   });
 });
 

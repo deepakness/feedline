@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCheck, History, List, RotateCw, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -12,10 +13,11 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Text } from '@/components/Text';
 import { showToast } from '@/components/Toast';
 import { countArticles, markAllRead, markUnread } from '@/db/articles';
+import { optimizeDb } from '@/db/client';
 import { deleteFeed, getFeed, renameFeed, setFullTextMode } from '@/db/feeds';
 import type { FullTextMode } from '@/db/types';
 import { useQuery } from '@/db/useQuery';
-import { deleteArticleImages } from '@/feeds/images';
+import { deleteArticleImages, deleteFeedIcon } from '@/feeds/images';
 import { loadOlderPosts, refreshOne } from '@/feeds/refresh';
 import { agoLabel } from '@/lib/time';
 import { openInBrowser } from '@/lib/articleActions';
@@ -48,11 +50,15 @@ export default function FeedDetail() {
   const displayName = feed.custom_title || feed.title || feed.url;
   const name = draft ?? feed.custom_title ?? feed.title;
 
-  const saveName = () => {
+  const saveName = async () => {
     const trimmed = name.trim();
-    if (trimmed === (feed.custom_title ?? feed.title)) return;
+    if (trimmed === (feed.custom_title ?? feed.title)) {
+      setDraft(null);
+      return;
+    }
     // Clearing the field, or typing the feed's own title, removes the override.
-    renameFeed(feed.id, !trimmed || trimmed === feed.title ? null : trimmed);
+    await renameFeed(feed.id, !trimmed || trimmed === feed.title ? null : trimmed);
+    setDraft(null);
   };
 
   const doRefresh = async () => {
@@ -83,6 +89,7 @@ export default function FeedDetail() {
 
   const markRead = async () => {
     const ids = await markAllRead({ kind: 'feed', feedId: feed.id, hideRead: false });
+    if (!ids.length) return;
     clearKeptRead();
     showToast(`Marked ${ids.length} as read`, { action: { label: 'Undo', onPress: () => markUnread(ids) } });
   };
@@ -90,6 +97,8 @@ export default function FeedDetail() {
   const unsubscribe = async () => {
     const ids = await deleteFeed(feed.id);
     deleteArticleImages(ids);
+    deleteFeedIcon(feed.icon_path);
+    if (ids.length) optimizeDb().catch(() => {});
     showToast(`Unsubscribed from ${displayName}`);
     router.back();
   };
@@ -173,7 +182,15 @@ export default function FeedDetail() {
         </Text>
 
         <SectionTitle>Details</SectionTitle>
-        <Row label="Feed address" detail={feed.url} />
+        <Row
+          label="Feed address"
+          detail={feed.url}
+          onPress={() => {
+            Clipboard.setStringAsync(feed.url)
+              .then(() => showToast('Feed address copied'))
+              .catch(() => {});
+          }}
+        />
         <Divider inset={theme.space.gutter} />
         {feed.site_url ? (
           <>

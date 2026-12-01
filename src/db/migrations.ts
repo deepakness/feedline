@@ -136,4 +136,12 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE feeds ADD COLUMN retry_after INTEGER;
   ALTER TABLE feeds ADD COLUMN icon_tried_at INTEGER;
   `,
+  // Partial indexes aligned with processAll()'s ORDER BY id DESC queue query,
+  // covering deferred and partial image retries in addition to pending rows.
+  `
+  DROP INDEX IF EXISTS articles_content_pending;
+  DROP INDEX IF EXISTS articles_images_pending;
+  CREATE INDEX articles_content_work ON articles (id DESC) WHERE content_status = 'pending';
+  CREATE INDEX articles_images_work ON articles (id DESC) WHERE images_status IN ('pending', 'deferred', 'partial');
+  `,
 ];

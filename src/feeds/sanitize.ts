@@ -363,6 +363,23 @@ export function makeExcerpt(text: string, max = 240): string {
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:.\s]+$/, '') + '…';
 }
 
+/**
+ * Removes a leading copy of the article title from body/excerpt text so feed
+ * rows don't repeat the headline right below itself.
+ */
+export function stripTitlePrefix(text: string, title: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const cleanTitle = title.replace(/\s+/g, ' ').trim();
+  if (!flat || !cleanTitle) return flat;
+  const flatLower = flat.toLowerCase();
+  const titleLower = cleanTitle.toLowerCase();
+  if (flatLower === titleLower) return '';
+  if (!flatLower.startsWith(titleLower)) return flat;
+  const next = flat[cleanTitle.length];
+  if (next && !/[\s:.\-–—|·/!?]/.test(next)) return flat;
+  return flat.slice(cleanTitle.length).replace(/^[\s:.\-–—|·]+/, '').trim();
+}
+
 /** Heuristic: does this feed content look like a teaser rather than the full article? */
 export function looksTruncated(text: string): boolean {
   const trimmed = text.trim();

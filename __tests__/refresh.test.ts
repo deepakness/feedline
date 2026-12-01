@@ -77,8 +77,8 @@ jest.mock('@/feeds/fetch', () => {
 });
 
 import { listArticles, markAllRead, searchArticles, setRead, setSaved } from '@/db/articles';
-import { db, getDb } from '@/db/client';
-import { getFeed, insertFeed, setFullTextMode, sortFeeds } from '@/db/feeds';
+import { db, getDb, optimizeDb } from '@/db/client';
+import { getFeed, insertFeed, listFeedSummaries, setFullTextMode, sortFeeds } from '@/db/feeds';
 import type { FeedSummary } from '@/db/types';
 import { localizeImages } from '@/feeds/images';
 import { loadOlderPosts, makeOffline, refreshFeeds, refreshOne } from '@/feeds/refresh';
@@ -456,5 +456,27 @@ describe('makeOffline', () => {
     await db().runAsync(`UPDATE articles SET images_status = 'partial', image_attempts = 0 WHERE id = ?`, [articleId]);
     for (let i = 0; i < 5; i++) await makeOffline(articleId, true);
     expect(await statusOf(articleId)).toEqual(expect.objectContaining({ images_status: 'partial', image_attempts: 3 }));
+  });
+});
+
+describe('feed summaries & db maintenance', () => {
+  it('computes accurate total and unread counts for empty and populated feeds', async () => {
+    const emptyId = await insertFeed({ url: 'https://empty.test/feed.xml', title: 'Empty Feed' });
+    const busyId = await insertFeed({ url: 'https://busy.test/feed.xml', title: 'Busy Feed' });
+    mockFeedBodies['https://busy.test/feed.xml'] = rss([
+      { guid: 'b1', title: 'First', body: '<p>First</p>', ageDays: 0 },
+      { guid: 'b2', title: 'Second', body: '<p>Second body text</p>', ageDays: 0 },
+    ]);
+    await refreshOne(busyId);
+    const items = await listArticles({ kind: 'feed', feedId: busyId, hideRead: false }, 10);
+    // Duplicate title in first item's body is stripped from excerpt.
+    expect(items.find((a) => a.title === 'First')?.excerpt).toBe('');
+    expect(items.find((a) => a.title === 'Second')?.excerpt).toBe('body text');
+
+    await setRead([items[0]!.id], true);
+    const summaries = await listFeedSummaries();
+    expect(summaries.find((f) => f.id === emptyId)).toEqual(expect.objectContaining({ total: 0, unread: 0 }));
+    expect(summaries.find((f) => f.id === busyId)).toEqual(expect.objectContaining({ total: 2, unread: 1 }));
+    await expect(optimizeDb(0)).resolves.toBeUndefined();
   });
 });

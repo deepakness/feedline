@@ -165,6 +165,15 @@ export async function downloadIcon(feedId: number, url: string): Promise<string 
   return (await download(url, file)) ? file.uri : null;
 }
 
+export function deleteFeedIcon(iconPath: string | null) {
+  if (!iconPath) return;
+  try {
+    remove(new File(iconPath));
+  } catch {
+    // Missing or invalid path is not worth failing unsubscribe for.
+  }
+}
+
 export function storageUsage(): { images: number; database: number } {
   let images = 0;
   try {

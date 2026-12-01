@@ -22,14 +22,18 @@ import { useSettings } from '@/state/settings';
 import { useTheme } from '@/theme';
 
 /** Renders an FTS snippet, highlighting the \u0001…\u0002 marked matches. */
-function Snippet({ text }: { text: string }) {
+function Snippet({ text, read }: { text: string; read?: boolean }) {
   const theme = useTheme();
   const parts = text.split(/(\u0001[^\u0002]*\u0002)/g).filter(Boolean);
   return (
-    <Text variant="callout" tone="secondary" numberOfLines={2} style={{ marginTop: 4 }}>
+    <Text variant="callout" tone={read ? 'muted' : 'secondary'} numberOfLines={2} style={{ marginTop: 4 }}>
       {parts.map((p, i) =>
         p.startsWith('\u0001') ? (
-          <Text key={i} variant="callout" style={{ color: theme.colors.ink, backgroundColor: theme.colors.accentSoft }}>
+          <Text
+            key={i}
+            variant="callout"
+            style={{ color: read ? theme.colors.inkSecondary : theme.colors.ink, backgroundColor: theme.colors.accentSoft }}
+          >
             {p.slice(1, -1)}
           </Text>
         ) : (
@@ -47,7 +51,7 @@ export default function SearchScreen() {
   const recent = useSettings((s) => s.recentSearches);
   const setSettings = useSettings((s) => s.set);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchHit[] | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [scope, setScope] = useState<FeedSelection>({ kind: 'all' });
   const [scopeOpen, setScopeOpen] = useState(false);
   const { data: feeds } = useQuery(listFeedSummaries, [], ['feeds', 'articles']);
@@ -66,20 +70,26 @@ export default function SearchScreen() {
     [scope.kind, scope.kind === 'feed' ? scope.feedId : 0],
   );
 
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    if (!next.trim()) setDebouncedQuery('');
+  };
+
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      searchArticles(q, scopeFilter)
-        .then((r) => !cancelled && setResults(r))
-        .catch(() => !cancelled && setResults([]));
-    }, 160);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, scopeFilter]);
+    const timer = setTimeout(() => setDebouncedQuery(q), 160);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const activeQuery = query.trim() ? debouncedQuery : '';
+
+  // Subscribes to article changes so opening a hit and returning updates its read state.
+  const { data: results } = useQuery<SearchHit[] | null>(
+    () => (activeQuery ? searchArticles(activeQuery, scopeFilter).catch(() => []) : Promise.resolve(null)),
+    [activeQuery, scopeFilter],
+    ['articles', 'feeds'],
+  );
 
   const remember = () => {
     const q = query.trim();
@@ -112,7 +122,7 @@ export default function SearchScreen() {
           <TextInput
             autoFocus
             value={query}
-            onChangeText={setQuery}
+            onChangeText={updateQuery}
             onSubmitEditing={remember}
             placeholder="Search your articles"
             placeholderTextColor={theme.colors.inkTertiary}
@@ -120,7 +130,7 @@ export default function SearchScreen() {
             selectionColor={theme.colors.accent}
             style={[theme.type.body, { flex: 1, color: theme.colors.ink, paddingVertical: 0 }]}
           />
-          {query ? <IconButton icon={X} size={18} label="Clear" onPress={() => setQuery('')} color={theme.colors.inkTertiary} /> : null}
+          {query ? <IconButton icon={X} size={18} label="Clear" onPress={() => updateQuery('')} color={theme.colors.inkTertiary} /> : null}
         </View>
       </View>
       {feeds && feeds.length > 1 ? (
@@ -151,7 +161,7 @@ export default function SearchScreen() {
         </View>
       ) : null}
 
-      {!query.trim() || results === null ? (
+      {!query.trim() || results == null ? (
         recent.length ? (
           <View style={{ paddingHorizontal: theme.space.gutter, paddingTop: 16 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -191,23 +201,28 @@ export default function SearchScreen() {
           keyboardDismissMode="on-drag"
           ItemSeparatorComponent={() => <Divider inset={theme.space.gutter} />}
           contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => open(item)} pressScale={1} accessibilityRole="button" style={{ paddingHorizontal: theme.space.gutter, paddingVertical: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <FeedIcon name={item.feed_name} uri={item.feed_icon} size={16} />
-                <Text variant="metaStrong" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {item.feed_name}
+          renderItem={({ item }) => {
+            const read = !!item.is_read;
+            return (
+              <Pressable onPress={() => open(item)} pressScale={1} accessibilityRole="button" style={{ paddingHorizontal: theme.space.gutter, paddingVertical: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <View style={read ? { opacity: 0.45 } : undefined}>
+                    <FeedIcon name={item.feed_name} uri={item.feed_icon} size={16} />
+                  </View>
+                  <Text variant="metaStrong" tone={read ? 'muted' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {item.feed_name}
+                  </Text>
+                  <Text variant="meta" tone={read ? 'muted' : 'tertiary'}>
+                    · {relativeTime(item.published_at)}
+                  </Text>
+                </View>
+                <Text variant="listTitle" tone={read ? 'muted' : 'ink'} numberOfLines={2} style={{ marginTop: 6 }}>
+                  {item.title}
                 </Text>
-                <Text variant="meta" tone="tertiary">
-                  · {relativeTime(item.published_at)}
-                </Text>
-              </View>
-              <Text variant="listTitle" numberOfLines={2} style={{ marginTop: 6, color: item.is_read ? theme.colors.inkSecondary : theme.colors.ink }}>
-                {item.title}
-              </Text>
-              {item.snippet ? <Snippet text={item.snippet} /> : null}
-            </Pressable>
-          )}
+                {item.snippet ? <Snippet text={item.snippet} read={read} /> : null}
+              </Pressable>
+            );
+          }}
         />
       )}
 

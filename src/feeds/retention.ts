@@ -1,5 +1,5 @@
 import { notifyChange } from '@/db/bus';
-import { db, write } from '@/db/client';
+import { db, optimizeDb, write } from '@/db/client';
 import { settings } from '@/state/settings';
 
 import { deleteArticleImages } from './images';
@@ -53,6 +53,9 @@ export async function applyRetention(now = Date.now()): Promise<number> {
   await write((conn) =>
     conn.runAsync('DELETE FROM seen_items WHERE last_seen_at < ?', [now - days * 2 * DAY]),
   );
-  if (ids.length) notifyChange('articles');
+  if (ids.length) {
+    await optimizeDb().catch(() => {});
+    notifyChange('articles');
+  }
   return ids.length;
 }

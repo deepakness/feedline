@@ -12,6 +12,8 @@ export type ThemeColors = {
   ink: string;
   inkSecondary: string;
   inkTertiary: string;
+  /** Faded text tone for already-read articles in lists. */
+  inkMuted: string;
   hairline: string;
   accent: string;
   accentSoft: string;

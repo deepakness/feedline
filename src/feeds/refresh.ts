@@ -15,7 +15,7 @@ import { FetchError, fetchText, HTML_ACCEPT, isTransient } from './fetch';
 import { downloadIcon, imageDownloadsAllowed, isOnline, localizeImages, localizeThumb } from './images';
 import { parseFeed, type NormalizedFeed, type NormalizedItem } from './parse';
 import { applyRetention, retentionCutoff } from './retention';
-import { fillImagePlaceholders, looksTruncated, sanitizeHtml, withVideoLead } from './sanitize';
+import { fillImagePlaceholders, looksTruncated, makeExcerpt, sanitizeHtml, stripTitlePrefix, withVideoLead } from './sanitize';
 
 /** `transient`: failed on the connection (offline, DNS, timeout), not on the feed itself. */
 type FeedResult = { newIds: number[]; failed: boolean; transient: boolean };
@@ -202,11 +202,13 @@ async function prepareItems(
     if (item.url && fullTextMode !== 'never' && (fullTextMode === 'always' || looksTruncated(clean.text))) {
       status = full && backgroundBudget-- > 0 ? 'pending' : 'lazy';
     }
+    const title = item.title || clean.excerpt.slice(0, 80) || 'Untitled';
+    const excerpt = item.title ? makeExcerpt(stripTitlePrefix(clean.text, item.title)) : clean.excerpt;
     prepared.push({
       item,
       published: item.publishedAt ?? now,
-      title: item.title || clean.excerpt.slice(0, 80) || 'Untitled',
-      excerpt: clean.excerpt,
+      title,
+      excerpt,
       html: fillImagePlaceholders(clean.html, clean.images, []),
       text: clean.text,
       thumb: item.thumbUrl ?? clean.images[0] ?? null,

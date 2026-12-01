@@ -59,4 +59,12 @@ it('adds reading position, retry counters and feed backoff without touching data
     retry_after: null,
     icon_tried_at: null,
   });
+
+  const indexes = (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'articles'`).all() as { name: string }[]).map(
+    (r) => r.name,
+  );
+  expect(indexes).toContain('articles_content_work');
+  expect(indexes).toContain('articles_images_work');
+  expect(indexes).not.toContain('articles_content_pending');
+  expect(indexes).not.toContain('articles_images_pending');
 });

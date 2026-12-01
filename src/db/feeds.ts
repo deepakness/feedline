@@ -8,9 +8,12 @@ export function listFeedSummaries(): Promise<FeedSummary[]> {
   return db().getAllAsync<FeedSummary>(
     `SELECT f.id, f.url, f.site_url, ${FEED_NAME_SQL} AS name, f.icon_path,
        f.last_success_at, f.last_error,
-       (SELECT COUNT(*) FROM articles a WHERE a.feed_id = f.id AND a.is_read = 0) AS unread,
-       (SELECT COUNT(*) FROM articles a WHERE a.feed_id = f.id) AS total
-     FROM feeds f ORDER BY ${FEED_NAME_SQL} COLLATE NOCASE`,
+       COALESCE(SUM(CASE WHEN a.is_read = 0 THEN 1 ELSE 0 END), 0) AS unread,
+       COUNT(a.id) AS total
+     FROM feeds f
+     LEFT JOIN articles a ON a.feed_id = f.id
+     GROUP BY f.id
+     ORDER BY ${FEED_NAME_SQL} COLLATE NOCASE`,
   );
 }
 

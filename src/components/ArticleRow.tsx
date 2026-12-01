@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { Pressable, View, type PressableStateCallbackType } from 'react-native';
 
 import type { ArticleListItem } from '@/db/types';
+import { stripTitlePrefix } from '@/feeds/sanitize';
 import { relativeTime } from '@/lib/time';
 import type { ListStyle } from '@/state/settings';
 import { useStyles, useTheme, type Theme } from '@/theme';
@@ -22,16 +23,21 @@ type Props = {
 
 function Meta({ item, showFeed }: { item: ArticleListItem; showFeed: boolean }) {
   const theme = useTheme();
-  const unread = !item.is_read;
+  const read = !!item.is_read;
+  const unread = !read;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 18 }}>
-      {showFeed ? <FeedIcon name={item.feed_name} uri={item.feed_icon} size={16} /> : null}
       {showFeed ? (
-        <Text variant="metaStrong" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <View style={read ? { opacity: 0.45 } : undefined}>
+          <FeedIcon name={item.feed_name} uri={item.feed_icon} size={16} />
+        </View>
+      ) : null}
+      {showFeed ? (
+        <Text variant="metaStrong" tone={read ? 'muted' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
           {item.feed_name}
         </Text>
       ) : null}
-      <Text variant="meta" tone="tertiary">
+      <Text variant="meta" tone={read ? 'muted' : 'tertiary'}>
         {showFeed ? '· ' : ''}
         {relativeTime(item.published_at)}
       </Text>
@@ -51,10 +57,12 @@ function ArticleRowImpl({ item, variant, onPress, onLongPress, showFeed }: Props
   const styles = useStyles(makeStyles);
   const theme = useTheme();
   const read = !!item.is_read;
-  // Read rows stand apart by a lighter title and a faded image. Fading the whole
-  // row made its small grey text too faint to read.
-  const titleTone = read ? 'secondary' : 'ink';
+  // Read rows use a dedicated muted ink and dimmed imagery so they clearly step
+  // back from unread rows without dropping below comfortable reading contrast.
+  const titleTone = read ? 'muted' : 'ink';
+  const excerptTone = read ? 'muted' : 'secondary';
   const imageDim = read && styles.readImage;
+  const excerpt = item.excerpt ? stripTitlePrefix(item.excerpt, item.title) : '';
   const a11y = `${item.title}. ${item.feed_name}. ${read ? 'Read' : 'Unread'}${item.is_saved ? ', saved' : ''}`;
 
   // A plain native Pressable: rows carry no per-row animation or gesture state,
@@ -98,9 +106,9 @@ function ArticleRowImpl({ item, variant, onPress, onLongPress, showFeed }: Props
             <Text variant="title" tone={titleTone} numberOfLines={3} style={{ marginTop: 8 }}>
               {item.title}
             </Text>
-            {item.excerpt ? (
-              <Text variant="callout" tone="secondary" numberOfLines={2} style={{ marginTop: 6 }}>
-                {item.excerpt}
+            {excerpt ? (
+              <Text variant="callout" tone={excerptTone} numberOfLines={2} style={{ marginTop: 6 }}>
+                {excerpt}
               </Text>
             ) : null}
           </View>
@@ -130,17 +138,17 @@ function ArticleRowImpl({ item, variant, onPress, onLongPress, showFeed }: Props
   return (
     <Pressable {...press} style={pressed([styles.standard])}>
       <Meta item={item} showFeed={showFeed} />
-      {item.excerpt ? (
+      {excerpt ? (
         <>
           <View style={styles.standardTitle}>{title}</View>
           <View style={styles.standardBody}>
             <Text
               variant="callout"
-              tone="secondary"
+              tone={excerptTone}
               numberOfLines={thumb ? 3 : 2}
               style={styles.excerpt}
             >
-              {item.excerpt}
+              {excerpt}
             </Text>
             {thumb}
           </View>
@@ -186,5 +194,5 @@ const makeStyles = (t: Theme) => ({
   },
   cardImage: { width: '100%' as const, aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceSunken },
   cardBody: { padding: 16 },
-  readImage: { opacity: 0.55 },
+  readImage: { opacity: 0.45 },
 });

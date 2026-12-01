@@ -63,3 +63,14 @@ export function writeTransaction<T>(task: (db: SQLiteDatabase) => Promise<T>): P
 export function write<T>(task: (db: SQLiteDatabase) => Promise<T>): Promise<T> {
   return writeLock(() => task(db()));
 }
+
+/** Runs query-planner maintenance and reclaims freed pages after bulk deletions. */
+export async function optimizeDb(reclaimThresholdPages = 100) {
+  await write(async (conn) => {
+    await conn.execAsync('PRAGMA optimize;');
+    const row = await conn.getFirstAsync<{ freelist_count: number }>('PRAGMA freelist_count');
+    if ((row?.freelist_count ?? 0) >= reclaimThresholdPages) {
+      await conn.execAsync('VACUUM;');
+    }
+  });
+}

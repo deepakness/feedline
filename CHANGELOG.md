@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.7 (versionCode 19)
+
+- Articles you've read now fade clearly in the list and in search, so unread ones stand out
+- Search results update their read state when you come back from an article
+- List previews no longer repeat the headline right below it
+- Removing a feed also deletes its saved icon
+- Faster feed list and background work, and the database shrinks after old articles are cleared
+- Expo SDK 58 updates
+
 ## 1.1.6 (versionCode 18)
 
 - Adding a feed brings in the posts it lists (up to 100), not only those from the last 30 days
