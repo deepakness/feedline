@@ -34,8 +34,7 @@ mkdir -p "$RELEASE_DIR"
 npx expo prebuild --platform android --clean
 # One APK per architecture (plugins/withAbiSplits.js): 64-bit for almost every phone,
 # 32-bit for older and budget ones.
-# Compressed native libraries keep the sideloaded APK small (the AAB leaves them
-# uncompressed for Play).
+# Compressed native libraries keep the APK small (scripts/build-aab.sh does the same).
 (cd "$ROOT/android" && ./gradlew assembleRelease \
   -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -PfeedlineAbiSplits=true -Pexpo.useLegacyPackaging=true)
 

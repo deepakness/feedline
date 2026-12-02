@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8 (versionCode 20)
+
+- Smaller download from Google Play
+
 ## 1.1.7 (versionCode 19)
 
 - Articles you've read now fade clearly in the list and in search, so unread ones stand out

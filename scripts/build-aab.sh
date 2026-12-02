@@ -27,8 +27,10 @@ mkdir -p "$PLAY_DIR"
 
 # android/ is generated; --clean keeps it in step with app.json and the plugins.
 npx expo prebuild --platform android --clean
+# Compressed native libraries: Play lists the size of what it installs, and
+# uncompressed libraries added about 17 MB to it (33 MB listing in 1.1.7).
 (cd "$ROOT/android" && ./gradlew bundleRelease \
-  -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -PfeedlineUpload=true)
+  -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -PfeedlineUpload=true -Pexpo.useLegacyPackaging=true)
 
 [[ -f "$BUILT" ]] || die "expected build output at $BUILT but it was not produced"
 actual="$(keytool -printcert -jarfile "$BUILT" | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
